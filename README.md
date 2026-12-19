@@ -1,95 +1,31 @@
-# V3 上车验证包
+# V3 实车相机验证 · Ubuntu 22.04 x86_64
 
-用途是用 CPU 验证相机取帧、装甲板定位、数字或图案分类、原图像素关键点及延迟。独立进程，不连接电控。沿用 FeaturePointExtractionModel/V3 的 OpenVINO FP32 模型及裁剪参数。无需训练数据、Python、CUDA、YOLO 或旧桌面目录。压缩包包含源码和权重，不含厂商驱动、运行库或已编译的相机程序。
+适用 Intel / AMD 64 位 Linux。已带 V3 权重、迈德威视 SDK 头文件和 x64 动态库、OpenVINO 2025.4.1 运行库及编译配置。无需安装 Python 包、CUDA、另找 SDK 或手填路径。首次缺少 Ubuntu 系统包时需联网，已有编译依赖可直接从 check 开始。ARM 电脑需另配运行库。
 
-## Ubuntu 22.04 快速上车
+## 从这里开始
 
-在 Ubuntu 解压后，进入含 ubuntu22.sh 的目录。先运行 `bash ubuntu22.sh info` 确认架构和处理器。根据下方“第一次上车”安装对应架构的 OpenVINO 开发运行库和迈德威视 SDK，先用厂商工具验证取图。若已有车队采集程序，请看最后一节，避免两个进程同时打开相机。
+解压后在有 run.sh 的目录打开终端。不要使用 sudo 启动整个脚本。先关闭其他占用相机的程序。
 
 ```bash
-# 缺编译工具时执行
-sudo apt update
-sudo apt install build-essential cmake
-
-# 使用 OpenVINO 归档包时，按安装目录改路径，当前终端加载环境
-source /opt/intel/openvino/setupvars.sh
-# 若 cmake 未自动找到 OpenVINO，可指定配置文件所在目录
-# export OpenVINO_DIR=/opt/intel/openvino/runtime/cmake
-
-# 无需连接相机。验证模型和模拟取帧，期望两项测试都通过
-bash ubuntu22.sh check
-
-# 安装相机 SDK 后执行。若找不到 SDK，按实际路径设置下面两项再试
-# export MV_INCLUDE=/path/to/sdk/include
-# export MV_LIB=/path/to/sdk/lib/libMVSDK.so
-bash ubuntu22.sh camera
-./build-camera/v3_camera --list
-./build-camera/v3_camera --capture-only --frames 1200
-./build-camera/v3_camera --frames 3600
-./build-camera/v3_camera --frames 600 --csv run01.csv
+uname -m                          # 应显示 x86_64
+bash run.sh deps                  # 首次装 Ubuntu 基础依赖
+bash run.sh check                 # 编译并跑两项回归测试，预期 100% tests passed
+bash run.sh list                  # 连接相机，检查设备数和序号
+bash run.sh capture               # 只采集 1200 帧
+bash run.sh test                  # 采集并推理 3600 帧
+bash run.sh preview               # 有显示器时使用，首次按需安装 OpenCV，Esc 退出
 ```
 
-有本地显示器时，如需可视化，可安装 `sudo apt install libopencv-dev`，执行 `bash ubuntu22.sh preview`，再执行 `./build-preview/v3_camera --preview --frames 3600`。关闭预览时按 Esc。脚本按模式使用不同的构建目录。以下通用手动编译方式与脚本任选其一即可。脚本不替你安装驱动或修改系统设置。
+- USB 设备若无权限，可执行 `bash run.sh usb` 后重新 list。这一步仅向当前用户临时授予已连接的厂商 ID 为 f622 或 080b 的 USB 设备读写权限，重新插拔后可能需要重做。网口相机请先确认网卡与相机 IP 配置，不执行 usb。
+- 多台设备可用 `bash run.sh test --index 1 --frames 600 --csv run01.csv`。换一个新文件名保存下一次结果。CSV 每行一个点，x/y 为相机输出图左上角起算的像素坐标。
+- 预览模式画绿色特征点和类别。性能测试关闭预览，保持真实目标入镜。当前定位依赖彩色灯条，黑白机可先测 capture。无灯条点阵屏需接入数字 ROI，详见下文。
+- 若报找不到 .so，可执行 `LD_LIBRARY_PATH="$PWD/build-runtime/openvino/libs:$PWD/vendor/mindvision/lib/x64" ldd build-kit-OFF/v3_camera` 检查缺库。脚本不覆盖系统 SDK，不改持久触发参数。上车前应核验实际输出方向、色彩、曝光和设备帧率。
+- 本地已经核验模型输出和归档完整性。没有在目标 Ubuntu 和真实相机上完成联调。本项目只做视觉验证，不连接电控。
 
-## 第一次上车
+## 第三方文件
 
-1. 用 U 盘或队内文件传输把完整 zip 拷到小电脑，解压到可写目录。所有命令都在有 models 和 sample.bgr 的目录执行。Linux 执行 `sh machine.sh`，Windows 双击 `machine.cmd`，记录系统、架构和 CPU。若架构、系统或 SDK 不受支持，先解决运行库兼容性。
-2. 记录迈德威视型号、彩色或黑白、USB 或网口、分辨率和实际帧率。用[迈德威视官方 SDK](https://www.mindvision.com.cn/archives/category/software/sdk-installation-package)自带软件确认可连续出图。保存现有参数，记录曝光、增益、方向、白平衡和触发设置。关闭官方软件及其他占用相机的进程后再运行本程序。若车上已有取图进程，优先直接复用其图像，见下文。
-3. 安装 CMake 3.16+、C++17 编译器和含 C API、CPU 插件、IR 前端及 CMake 配置的 OpenVINO 开发运行库。桌面核对使用 2025.4.1。参考 [Linux 安装](https://docs.openvino.ai/2025/get-started/install-openvino/install-openvino-archive-linux.html) 或 [Windows 安装](https://docs.openvino.ai/2026/get-started/install-openvino/install-openvino-archive-windows.html)。按安装方式初始化运行库环境。需要显示窗口才安装带 highgui 的 OpenCV C++ 开发包。
-
-## 先测试模型
-
-下方的 /path/to 和 C:\path\to 均替换为实际目录。OpenVINO_DIR 指向含 OpenVINOConfig.cmake 的文件夹，若已配置好可省略该参数。编译器、运行库、相机 SDK 都应与目标机架构匹配。
-
-Linux 示例
-
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOpenVINO_DIR=/path/to/openvino/runtime/cmake
-cmake --build build --config Release -j 2
-./build/v3_check
-./build/v3_replay --frames 200
-```
-
-Windows 示例，使用 x64 Visual Studio 开发者命令提示符
-
-```bat
-cmake -S . -B build -A x64 -DOpenVINO_DIR="C:\path\to\openvino\runtime\cmake"
-cmake --build build --config Release
-build\Release\v3_check.exe
-build\Release\v3_replay.exe --frames 200
-```
-
-v3_check 期望得到 digit_2、6 个点和 PASS。sample.bgr 来自原 mid.avi 第 0 帧，左上角 (696,352)，224×200，紧密排列的 BGR8。整帧模式的回归测试会加回偏移量并与原 V3 结果对比，另测一次独立数字裁剪。0.25 px 是迁移一致性阈值。v3_replay 重复同一输入测试取帧队列和推理，不代表实车速度或识别准确率。
-
-## 接相机
-
-始终从包根目录运行。下列命令沿用首次构建的 build。MV_INCLUDE 填直接包含 CameraApi.h 的目录，MV_LIB 填厂商库文件完整路径，示例文件名按实际安装调整。如果 SDK 安装到标准路径，可以先只指定 -DWITH_MVSDK=ON。确保动态库在系统运行库搜索路径中。
-
-Linux 示例
-
-```sh
-cmake -S . -B build -DWITH_MVSDK=ON -DMV_INCLUDE=/path/to/sdk/include -DMV_LIB=/path/to/sdk/lib/libMVSDK.so
-cmake --build build --config Release -j 2
-./build/v3_camera --list
-./build/v3_camera --index 0 --capture-only --frames 1200
-./build/v3_camera --index 0 --frames 3600
-./build/v3_camera --index 0 --frames 600 --csv run01.csv
-```
-
-Windows 示例
-
-```bat
-cmake -S . -B build -DWITH_MVSDK=ON -DMV_INCLUDE="C:\path\to\sdk\include" -DMV_LIB="C:\path\to\sdk\lib\MVCAMSDK_X64.lib"
-cmake --build build --config Release
-build\Release\v3_camera.exe --list
-build\Release\v3_camera.exe --index 0 --capture-only --frames 1200
-build\Release\v3_camera.exe --index 0 --frames 3600
-build\Release\v3_camera.exe --index 0 --frames 600 --csv run01.csv
-```
-
-有屏幕时可执行 `cmake -S . -B build -DWITH_PREVIEW=ON` 后重新编译，运行时追加 `--preview` 查看类别和绿色预测点，Esc 结束。无桌面环境时不要加该参数。测性能时关闭预览和 CSV。可通过 `--threads 4` 对照默认自动线程数。CSV 使用新文件名，已有文件不会被覆盖。每行一个点，未检出也保留一行。frame 是程序采集序号，target 是帧内序号，x、y 单位为像素，原点在当前相机输出图左上，向右向下为正。若相机本身使用硬件 ROI，回到完整传感器坐标还需处理其偏移及缩放。
-
-采集程序调用 CameraApi.h 的同步取帧接口，启用连续采集，彩色请求 BGR8，黑白请求 MONO8。程序不主动写入持久化参数，不自动调节曝光、增益或帧率。用完核对是否需要恢复触发方式。首次接机要检查颜色和上下方向。设备枚举失败请先排查驱动、权限、设备占用或网口配置。若 SDK 版本接口不同，适配 src/mindvision.hpp 与 src/live.cpp 中的 SDK 头文件。该入口未经真实设备验证。
+- [迈德威视 Linux SDK 2.1.0.49](https://www.mindvision.com.cn/wp-content/uploads/2026/02/linuxSDK_V2.1.0.49202602041120.tar.gz) 中的 include 与 lib/x64/libMVSDK.so。原始压缩包 SHA256 为 246d374dc7f91a8fa7120ceced020680a2b249bbfcf2d974d4e0ed0c04cc6313。未执行厂商系统安装脚本。
+- [OpenVINO 2025.4.1](https://pypi.org/project/openvino/2025.4.1/#files) 的 cp310 manylinux2014_x86_64 wheel 原样保存成 zip，仅使用 C/C++ 运行文件。许可文件在包内 dist-info/licenses。vendor/SHA256SUMS 验证随包文件。第三方文件保留各自许可，公开分发前请核查。
 
 ## 如何判断是否够快
 
