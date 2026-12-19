@@ -4,3 +4,4 @@
 *.bgr binary
 vendor/mindvision/** binary
 *.zip binary
+vendor/SHA256SUMS text eol=lf
