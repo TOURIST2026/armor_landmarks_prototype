@@ -7,6 +7,9 @@ if(NOT CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_BUILD_TYPE)
 endif()
 option(WITH_PREVIEW "Enable OpenCV display" OFF)
 find_package(OpenVINO REQUIRED COMPONENTS Runtime)
+# Only the OpenVINO C API crosses the library boundary. Keep Ubuntu's
+# default libstdc++ ABI for the OpenCV C++ calls in live.cpp.
+remove_definitions(-D_GLIBCXX_USE_CXX11_ABI=0)
 find_package(Threads REQUIRED)
 if(NOT TARGET openvino::runtime::c)
     message(FATAL_ERROR "Install OpenVINO C runtime development files")
