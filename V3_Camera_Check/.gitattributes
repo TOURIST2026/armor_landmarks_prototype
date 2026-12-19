@@ -2,6 +2,6 @@
 *.cmd text eol=crlf
 *.bin binary
 *.bgr binary
-vendor/mindvision/** binary
+*.deb binary
 *.zip binary
 vendor/SHA256SUMS text eol=lf
