@@ -1,0 +1,7 @@
+*.sh text eol=lf
+*.cmd text eol=crlf
+*.bin binary
+*.bgr binary
+vendor/mindvision/** binary
+*.zip binary
+vendor/SHA256SUMS text eol=lf
