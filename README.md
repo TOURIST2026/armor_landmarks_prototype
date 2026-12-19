@@ -1,31 +1,27 @@
-# V3 实车相机验证 · Ubuntu 22.04 x86_64
+# V3 上车验证 · 海康机器人 MV-CS016-10UC
 
-适用 Intel / AMD 64 位 Linux。已带 V3 权重、迈德威视 SDK 头文件和 x64 动态库、OpenVINO 2025.4.1 运行库及编译配置。无需安装 Python 包、CUDA、另找 SDK 或手填路径。首次缺少 Ubuntu 系统包时需联网，已有编译依赖可直接从 check 开始。ARM 电脑需另配运行库。
+Ubuntu 22.04 x86_64，USB ID 2bdf:0001。相机需要独占，请先关闭 MVS Viewer、车队采集进程等占用相机的程序。模型和裁剪参数不变，默认走彩色灯条定位。
 
-## 从这里开始
+## 快速运行
 
-解压后在有 run.sh 的目录打开终端。不要使用 sudo 启动整个脚本。先关闭其他占用相机的程序。
+在 V3_Camera_Check 目录下逐条执行。无需对整个脚本使用 sudo。
 
 ```bash
-uname -m                          # 应显示 x86_64
-bash run.sh deps                  # 首次装 Ubuntu 基础依赖
-bash run.sh check                 # 编译并跑两项回归测试，预期 100% tests passed
-bash run.sh list                  # 连接相机，检查设备数和序号
-bash run.sh capture               # 只采集 1200 帧
-bash run.sh test                  # 采集并推理 3600 帧
-bash run.sh preview               # 有显示器时使用，首次按需安装 OpenCV，Esc 退出
+bash run.sh deps
+bash run.sh usb
+bash run.sh list
+bash run.sh check
+bash run.sh capture
+bash run.sh preview
+bash run.sh test
 ```
 
-- USB 设备若无权限，可执行 `bash run.sh usb` 后重新 list。这一步仅向当前用户临时授予已连接的厂商 ID 为 f622 或 080b 的 USB 设备读写权限，重新插拔后可能需要重做。网口相机请先确认网卡与相机 IP 配置，不执行 usb。
-- 多台设备可用 `bash run.sh test --index 1 --frames 600 --csv run01.csv`。换一个新文件名保存下一次结果。CSV 每行一个点，x/y 为相机输出图左上角起算的像素坐标。
-- 预览模式画绿色特征点和类别。性能测试关闭预览，保持真实目标入镜。当前定位依赖彩色灯条，黑白机可先测 capture。无灯条点阵屏需接入数字 ROI，详见下文。
-- 若报找不到 .so，可执行 `LD_LIBRARY_PATH="$PWD/build-runtime/openvino/libs:$PWD/vendor/mindvision/lib/x64" ldd build-kit-OFF/v3_camera` 检查缺库。脚本不覆盖系统 SDK，不改持久触发参数。上车前应核验实际输出方向、色彩、曝光和设备帧率。
-- 本地已经核验模型输出和归档完整性。没有在目标 Ubuntu 和真实相机上完成联调。本项目只做视觉验证，不连接电控。
-
-## 第三方文件
-
-- [迈德威视 Linux SDK 2.1.0.49](https://www.mindvision.com.cn/wp-content/uploads/2026/02/linuxSDK_V2.1.0.49202602041120.tar.gz) 中的 include 与 lib/x64/libMVSDK.so。原始压缩包 SHA256 为 246d374dc7f91a8fa7120ceced020680a2b249bbfcf2d974d4e0ed0c04cc6313。未执行厂商系统安装脚本。
-- [OpenVINO 2025.4.1](https://pypi.org/project/openvino/2025.4.1/#files) 的 cp310 manylinux2014_x86_64 wheel 原样保存成 zip，仅使用 C/C++ 运行文件。许可文件在包内 dist-info/licenses。vendor/SHA256SUMS 验证随包文件。第三方文件保留各自许可，公开分发前请核查。
+- deps 安装缺少的 Ubuntu 系统包，首次可能需联网。usb 只为当前用户临时授权 2bdf:0001，重新插拔后需再运行。检查 speed，若为 480 Mb/s 请检查 USB 3 线缆和端口。
+- list 要列出实际相机。check 仅验证编译、模型与模拟队列。capture 只采集 1200 帧，包含转色。preview 首次可能安装 OpenCV，显示类别与绿色点，Esc 退出。test 默认无窗口处理 3600 帧。
+- 多个设备请核对序号，用 bash run.sh test --index 0 --frames 600 --csv run01.csv 记录原图关键点。每次换新文件名。坐标为当前相机输出图左上角起算的像素，硬件 ROI 需要另加偏移。
+- 当 /opt/MVS/include/MvCameraControl.h 和 /opt/MVS/lib/64/libMvCameraControl.so 存在时优先使用海康 MVS。也可指定 MVS_ROOT。使用 [海康官方下载中心](https://www.hikrobotics.com/en/machinevision/service/download/?module=0) 的 Linux x86_64 包。厂商 MVS 不在压缩包中。
+- 没安装 MVS 时使用随包的 Ubuntu 22.04 [Aravis 0.8.20 USB3 Vision](https://packages.ubuntu.com/jammy/libaravis-0.8-0)，在本地解包，不覆盖系统 SDK。支持 Bayer 8 位、BGR8、RGB8 和 Mono8，黑白模式仅能测试采集。优先选 BayerRG8，关闭额外块数据。相机使用自由运行模式，程序不写入持久配置。若通用驱动不兼容，请安装 MVS 后重试。切换用 HIK_BACKEND=mvs bash run.sh list 或 HIK_BACKEND=aravis bash run.sh list，后续命令使用相同前缀。
+- OpenVINO 2025.4.1 x64 的 wheel 以 zip 保存。第三方许可见包内 licenses 和 Aravis 包的 usr/share/doc。Ubuntu 包来自 https://archive.ubuntu.com/ubuntu/pool/universe/a/aravis/ ，vendor/SHA256SUMS 可校验。未经 NUC 实机联调。
 
 ## 如何判断是否够快
 

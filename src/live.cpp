@@ -14,12 +14,6 @@
 #include <fcntl.h>
 #include <sys/stat.h>
 #endif
-#ifndef REPLAY
-#ifdef _WIN32
-#include <windows.h>
-#endif
-#include <CameraApi.h>
-#endif
 #ifdef WITH_PREVIEW
 #include <opencv2/core.hpp>
 #include <opencv2/highgui.hpp>
@@ -53,8 +47,10 @@ struct Camera {
         return true;
     }
 };
+#elif defined(WITH_HIK)
+#include "hik.hpp"
 #else
-#include "mindvision.hpp"
+#include "aravis.hpp"
 #endif
 struct Latest {
     std::mutex mutex;
