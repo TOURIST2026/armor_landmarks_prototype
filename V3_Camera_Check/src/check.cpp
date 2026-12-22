@@ -9,6 +9,7 @@ int main(){
     fclose(f);
     engine.load();
     Image im{pixels,224,200,224*3};
+    engine.model.refinement.enabled=false;
     int n=engine.frame(im);
     printf("Detected %d\n",n);
     if(n!=1)fail("Expected one plate");
@@ -29,6 +30,18 @@ int main(){
     Image roi{pixels+70*im.stride+94*3,48,84,im.stride};
     auto b=engine.crop(roi,790,422);
     printf("ROI %s %.5f\n",engine.model.spec[b.cls].name,b.prob);
+    engine.model.refinement.enabled=true;
+    if(engine.frame(im)!=1)fail("Refined detection mismatch");
+    const auto& refined=engine.model.results[0];
+    if(refined.cls!=2||refined.count!=6)fail("Refinement changed class");
+    float moved=0;
+    for(int i=0;i<6;i++){
+        float shift=Classic::mag(refined.pt[i]-engine.model.rawPoints[i]);
+        if(!(shift>=0 && shift<=6))fail("Invalid contour correction");
+        moved=high(moved,shift);
+    }
+    if(moved<.001f)fail("No contour correction on sample");
+    printf("Contour max shift %.3f px\n",moved);
     engine.close();
     if(worst>.25f || b.cls!=2)fail("Prediction mismatch");
     puts("PASS");

@@ -74,7 +74,10 @@ static int compare_conf(const void* u,const void* v){
     float a=((const Result*)u)->score,b=((const Result*)v)->score;
     return (a<b)-(a>b);
 }
+#include "contour.hpp"
 struct Pipeline{
+    contour::Refiner refinement{};
+    Point rawPoints[11];
     static constexpr int S=512,N=5376,L=192;
     Network det,net;
     ov_core_t* core;
@@ -89,6 +92,8 @@ struct Pipeline{
     void load(bool four,const char* threads,const char* precision="fp32",bool skipDetector=false){
         const float mean[3]={.485f,.456f,.406f},sd[3]={.229f,.224f,.225f};
         for(int c=0;c<3;c++)for(int k=0;k<256;k++)normalized[c][k]=(k/255.f-mean[c])/sd[c];
+        const char* mode=getenv("VI_REFINE");
+        refinement.enabled=!mode||strcmp(mode,"0")!=0;
         external=skipDetector;
         if(external&&strcmp(precision,"fp32"))fail("classic and crop modes use FP32");
         pose=four;
@@ -215,8 +220,10 @@ struct Pipeline{
                 }
             }
         }
-        free(lo);
         inferGlyph(a,tx,ty,s,l,t);
+        for(int k=0;k<a.count;k++)rawPoints[k]=a.pt[k];
+        refinement.run(im,a,v);
+        free(lo);
     }
     void classifyCrop(Image im,Result& a){
         a.score=1;a.box={0,0,float(im.w-1),float(im.h-1)};

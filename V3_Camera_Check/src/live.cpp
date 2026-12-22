@@ -128,6 +128,7 @@ static int run(int argc,char** argv){
     if(preview)throw std::runtime_error("Rebuild with -DWITH_PREVIEW=ON");
 #endif
     if(!capture && !list)engine.load(threads);
+    if(!capture && !list)printf("Contour refinement %s\n",engine.model.refinement.enabled?"ON":"OFF");
     Camera cam;
     cam.open(index,list);
     if(list)return 0;
