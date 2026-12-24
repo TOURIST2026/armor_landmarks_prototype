@@ -31,7 +31,7 @@ case "$action" in
 esac
 sha256sum -c vendor/SHA256SUMS
 if [[ "$action" == deps ]]; then
-  packages=(build-essential cmake python3 libusb-1.0-0 acl pkg-config)
+  packages=(build-essential cmake python3 libusb-1.0-0 acl pkg-config libopencv-dev)
   if [[ "$backend" == aravis ]]; then
     packages+=(libglib2.0-dev libxml2-dev libusb-1.0-0-dev libopencv-core-dev libopencv-imgproc-dev)
   fi

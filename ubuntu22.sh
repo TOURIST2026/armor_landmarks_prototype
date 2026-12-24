@@ -1,3 +1,4 @@
 #!/usr/bin/env bash
 cd "$(dirname "$0")"
-exec bash run.sh "${1:-check}"
+if [[ $# -eq 0 ]]; then set -- check; fi
+exec bash run.sh "$@"
