@@ -62,6 +62,7 @@ struct Result{
     Rect box;
     float score;
     Point bar[4],pt[11];
+    float confidence[11],appearance[11];
     int cls,count;
     float prob;
 };
@@ -246,6 +247,12 @@ struct Pipeline{
                 double weight=exp(heat[48*y+x]-heat[peak]);
                 sx+=weight*x;sy+=weight*y;mass+=weight;
             }
+            // Peak separation outside the 5x5 integration window; not a calibrated probability.
+            float rival=-1e30f;
+            for(int j=0;j<48*48;j++)
+                if(abs(j%48-peak%48)>2 || abs(j/48-peak/48)>2)rival=high(rival,heat[j]);
+            a.confidence[i]=float((1-exp(rival-heat[peak]))/mass);
+            a.appearance[i]=-1;
             a.pt[i]={(float)((4*sx/mass+1.5-tx)/s+l),(float)((4*sy/mass+1.5-ty)/s+t)};
         }
     }

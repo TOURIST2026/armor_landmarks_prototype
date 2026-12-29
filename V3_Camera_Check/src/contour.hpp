@@ -137,6 +137,7 @@ struct Refiner {
                 }
             };
             search(25,25,24,4);search(bx,by,3,1);
+            r.appearance[k]=peak;
             if(peak<(rescue?.84f:.72f)||bx<=0||bx>=50||by<=0||by>=50)continue;
             float dx=delta(score(patch,bx-1,by),peak,score(patch,bx+1,by));
             float dy=delta(score(patch,bx,by-1),peak,score(patch,bx,by+1));
