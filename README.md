@@ -1,3 +1,15 @@
+# RMUC 2027 点阵装甲板
+
+[V4.1 海康相机与 OpenVINO 上车版](V4_Camera_Check/README.md)
+
+```bash
+cd V4_Camera_Check
+bash run.sh deps
+bash run.sh check
+bash run.sh usb
+bash run.sh preview
+```
+
 # 装甲板特征点上车验证
 
 [海康相机、Ubuntu 22.04 安装与测试说明](V3_Camera_Check/README.md)

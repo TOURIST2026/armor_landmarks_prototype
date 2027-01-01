@@ -7,6 +7,11 @@
 #include <vector>
 
 namespace glyph {
+#ifdef DOT_MATRIX_V41
+constexpr int maxPoints=14;
+#else
+constexpr int maxPoints=11;
+#endif
 using V=cv::Vec3d;
 using R=cv::Matx33d;
 using XY=std::vector<cv::Point2d>;
@@ -38,7 +43,7 @@ struct Template {
     std::vector<bool> safe;
     void prepare(){
         int n=obj.size();
-        if(n<4 || n>11 || area(obj)<1e-6)throw std::runtime_error("Invalid glyph geometry");
+        if(n<4 || n>maxPoints || area(obj)<1e-6)throw std::runtime_error("Invalid glyph geometry");
         cv::Mat h(n,3,CV_64F);
         for(int i=0;i<n;i++){
             h.at<double>(i,0)=obj[i].x;h.at<double>(i,1)=obj[i].y;h.at<double>(i,2)=1;
@@ -189,6 +194,7 @@ public:
            !(n==4||n==5||n==8||n==12||n==14)||!cv::checkRange(dist)||!std::isfinite(limit)||limit<=0)
             throw std::runtime_error("Invalid camera calibration");
         cv::FileStorage file("models/classes.json",cv::FileStorage::READ);
+        if(!file.isOpened())throw std::runtime_error("Missing models/classes.json. Configure physical dimensions first.");
         for(auto s:file["classes"]){
             if((int)s["id"]!=(int)specs.size())throw std::runtime_error("Template ID mismatch");
             Template t;

@@ -22,7 +22,11 @@
 #include "pose.hpp"
 #include <fstream>
 #include <string>
+#ifdef DOT_MATRIX_V41
+#include "../../V4_Camera_Check/src/engine.hpp"
+#else
 #include "engine.hpp"
+#endif
 using Clock=std::chrono::steady_clock;
 static double ms(Clock::time_point t){return std::chrono::duration<double,std::milli>(Clock::now()-t).count();}
 struct Frame {
@@ -153,11 +157,15 @@ static int run(int argc,char** argv){
         }
     }
     if(!capture && !list)engine.load(threads);
+#ifdef DOT_MATRIX_V41
+    if(!capture && !list)puts("V4.1 dot matrix / OpenVINO CPU / geometry gate");
+#else
     if(!capture && !list)printf("Contour refinement %s\n",engine.model.refinement.enabled?"ON":"OFF");
+#endif
     Camera cam;
     cam.open(index,list);
     if(list)return 0;
-    if(cam.mono&&!capture)throw std::runtime_error("Classic needs a color sensor. Use --capture-only or supply digit crops.");
+    if(cam.mono&&!capture)throw std::runtime_error("Inference requires a color sensor. Use --capture-only for mono.");
     Frame input,next;
     Latest q;
     for(Frame* f:{&input,&next,&q.slot})f->data.resize((size_t)cam.wMax*cam.hMax*3+64);
@@ -222,7 +230,13 @@ static int run(int argc,char** argv){
                     if(out)fprintf(out,"%d,%d,%d,%.4f,%.4f,%d,%d,%s,%.6f,%d,%.3f,%.3f\n",
                         input.id,input.w,input.h,age,cost,n,j,name,a.prob,k,p.x,p.y);
 #ifdef WITH_PREVIEW
-                    if(preview)cv::circle(view,{rnd(p.x),rnd(p.y)},2,{0,255,0},-1);
+                    if(preview){
+                        cv::Scalar color(0,255,0);
+#ifdef DOT_MATRIX_V41
+                        if(k<4)color=cv::Scalar(0,215,255);
+#endif
+                        cv::circle(view,{rnd(p.x),rnd(p.y)},2,color,-1);
+                    }
 #endif
                 }
 #ifdef WITH_PREVIEW
@@ -235,7 +249,7 @@ static int run(int argc,char** argv){
                 fflush(stdout);
             }
 #ifdef WITH_PREVIEW
-            if(preview){cv::imshow("V3",view);if(cv::waitKey(1)==27)break;}
+            if(preview){cv::imshow("Armor preview",view);if(cv::waitKey(1)==27)break;}
 #endif
         }
     }catch(...){q.finish();worker.join();if(out)fclose(out);throw;}
@@ -248,7 +262,13 @@ static int run(int argc,char** argv){
     printf("received=%d processed=%d skipped=%d pending=%d read_errors=%d received/s=%.2f processed/s=%.2f\n",
         q.received,processed,q.skipped,(int)q.ready,q.errors,q.received/seconds,processed/seconds);
     printf("mode=%s frames_with_target=%d targets=%d compute_p95_ms=%.3f read_to_result_p95_ms=%.3f\n",
-        capture?"capture":"classic",hit,targets,p95(compute),p95(elapsed));
+        capture?"capture":
+#ifdef DOT_MATRIX_V41
+        "dot-v41",
+#else
+        "classic",
+#endif
+        hit,targets,p95(compute),p95(elapsed));
     if(posePath)poses.close();
     if(calibration)printf("PnP valid=%d rejected=%d\n",valid,targets-valid);
     if(ioError)fprintf(stderr,"CSV write failed\n");

@@ -1,0 +1,8 @@
+build/
+build-*/
+*.csv
+*.log
+.vscode/
+.idea/
+
+models/classes.json
